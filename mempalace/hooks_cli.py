@@ -658,16 +658,26 @@ def hook_stop(data: dict, harness: str):
 
 
 def hook_session_start(data: dict, harness: str):
-    """Session start hook: initialize session tracking state."""
+    """Session start hook: inject L0+L1 memory context into the session."""
     parsed = _parse_harness_input(data, harness)
     session_id = parsed["session_id"]
 
     _log(f"SESSION START for session {session_id}")
-
-    # Initialize session state directory
     STATE_DIR.mkdir(parents=True, exist_ok=True)
 
-    # Pass through — no blocking on session start
+    try:
+        from .layers import MemoryStack
+
+        stack = MemoryStack()
+        status = stack.status()
+        if status.get("total_drawers", 0) > 0:
+            wake_up_text = stack.wake_up()
+            _log(f"Injecting wake-up context ({status['total_drawers']} drawers)")
+            _output({"systemMessage": wake_up_text})
+            return
+    except Exception as e:
+        _log(f"Wake-up injection failed: {e}")
+
     _output({})
 
 
